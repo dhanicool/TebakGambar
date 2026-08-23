@@ -1,0 +1,6 @@
+{
+  "name": "Tebak Gambar Alat & Fungsinya",
+  "description": "Platform evaluasi pembelajaran berbasis AI untuk SMP dengan kuis tebak gambar 2D/3D, bank soal cerdas, dan analitik guru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
