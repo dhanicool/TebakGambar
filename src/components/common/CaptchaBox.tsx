@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
-import { generateCaptcha } from '../../lib/captcha';
+import { generateCaptcha, validateCaptcha } from '../../lib/captcha';
 
 interface CaptchaBoxProps {
-  onCaptchaChange: (code: string) => void;
+  onCaptchaChange?: (code: string) => void;
+  onVerify?: (isValid: boolean) => void;
   value: string;
   onChange: (val: string) => void;
   error?: string;
@@ -11,6 +12,7 @@ interface CaptchaBoxProps {
 
 export const CaptchaBox: React.FC<CaptchaBoxProps> = ({
   onCaptchaChange,
+  onVerify,
   value,
   onChange,
   error
@@ -20,12 +22,23 @@ export const CaptchaBox: React.FC<CaptchaBoxProps> = ({
   const refresh = () => {
     const code = generateCaptcha();
     setCaptchaCode(code);
-    onCaptchaChange(code);
+    onCaptchaChange?.(code);
+    if (onVerify) {
+      onVerify(validateCaptcha(value, code));
+    }
   };
 
   useEffect(() => {
     refresh();
   }, []);
+
+  const handleInputChange = (inputVal: string) => {
+    const upperVal = inputVal.toUpperCase();
+    onChange(upperVal);
+    if (onVerify) {
+      onVerify(validateCaptcha(upperVal, captchaCode));
+    }
+  };
 
   return (
     <div className="space-y-2">
@@ -47,7 +60,7 @@ export const CaptchaBox: React.FC<CaptchaBoxProps> = ({
         <button
           type="button"
           onClick={refresh}
-          className="p-2.5 rounded-xl border border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 transition shadow-sm"
+          className="p-2.5 rounded-xl border border-slate-300 hover:border-slate-400 bg-white hover:bg-slate-50 text-slate-700 transition shadow-sm cursor-pointer"
           title="Segarkan Kode Captcha"
         >
           <RefreshCw className="w-4 h-4 text-slate-600 hover:rotate-180 transition-transform duration-500" />
@@ -58,12 +71,12 @@ export const CaptchaBox: React.FC<CaptchaBoxProps> = ({
         <input
           type="text"
           value={value}
-          onChange={(e) => onChange(e.target.value.toUpperCase())}
+          onChange={(e) => handleInputChange(e.target.value)}
           placeholder="Ketik kode di atas"
           maxLength={6}
           className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm uppercase tracking-wider font-semibold font-mono shadow-sm"
         />
-        {value.length === 5 && (
+        {validateCaptcha(value, captchaCode) && (
           <div className="absolute right-3 top-2.5 text-slate-400">
             <ShieldCheck className="w-5 h-5 text-emerald-500" />
           </div>
