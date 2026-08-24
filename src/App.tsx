@@ -137,15 +137,20 @@ export default function App() {
                       <div className="text-xs font-bold text-slate-900 leading-tight">
                         {currentUser.role === 'admin' ? 'Administrator' : currentUser.data?.name}
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        {currentUser.role === 'admin' ? 'Super Admin' : 'Guru Mapel'}
+                      <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                        <span>{currentUser.role === 'admin' ? 'Super Admin' : 'Guru Mapel'}</span>
+                        {currentUser.role === 'teacher' && currentUser.data && (
+                          <span className="px-1.5 py-0.2 rounded bg-blue-100 text-blue-800 font-bold text-[9px]">
+                            {store.getTeacherSubjectNames(currentUser.data)}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
 
                   <button
                     onClick={handleLogout}
-                    className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 transition"
+                    className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                     title="Keluar / Logout"
                   >
                     <LogOut className="w-4 h-4" />
@@ -253,11 +258,11 @@ export default function App() {
                 onNavigate={(tab) => setActiveTab(tab)}
               />
             )}
-            {activeTab === 'bank-soal' && <TeacherBankSoal />}
+            {activeTab === 'bank-soal' && <TeacherBankSoal teacher={currentUser.data} />}
             {activeTab === 'students' && <TeacherStudents />}
-            {activeTab === 'exam-config' && <TeacherExamConfig />}
-            {activeTab === 'results' && <TeacherResults />}
-            {activeTab === 'ai-assistant' && <TeacherAiAssistant />}
+            {activeTab === 'exam-config' && <TeacherExamConfig teacher={currentUser.data} />}
+            {activeTab === 'results' && <TeacherResults teacher={currentUser.data} />}
+            {activeTab === 'ai-assistant' && <TeacherAiAssistant teacher={currentUser.data} />}
           </>
         )}
 

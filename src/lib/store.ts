@@ -162,6 +162,37 @@ class AppStore {
   getAllQuestions() {
     return this.questions;
   }
+  getTeacherSubjectIds(teacher?: Teacher): string[] {
+    if (!teacher) return [];
+    if (teacher.subjectIds && teacher.subjectIds.length > 0) {
+      return teacher.subjectIds;
+    }
+    if (teacher.subjectId) {
+      return [teacher.subjectId];
+    }
+    return [];
+  }
+  getTeacherSubjectNames(teacher?: Teacher): string {
+    if (!teacher) return '';
+    const subjectIds = this.getTeacherSubjectIds(teacher);
+    if (subjectIds.length === 0) return 'Semua Mapel';
+    const names = this.subjects
+      .filter((s) => subjectIds.includes(s.id))
+      .map((s) => s.name);
+    return names.join(', ') || 'Mapel Khusus';
+  }
+  getQuestionsForTeacher(teacher?: Teacher): Question[] {
+    if (!teacher) return this.questions;
+    const subjectIds = this.getTeacherSubjectIds(teacher);
+    if (subjectIds.length === 0) return this.questions;
+    return this.questions.filter((q) => subjectIds.includes(q.subjectId));
+  }
+  canTeacherAccessQuestion(teacher: Teacher | undefined, question: Question): boolean {
+    if (!teacher) return true;
+    const subjectIds = this.getTeacherSubjectIds(teacher);
+    if (subjectIds.length === 0) return true;
+    return subjectIds.includes(question.subjectId);
+  }
   getExams() {
     return this.exams;
   }

@@ -34,24 +34,39 @@ interface TeacherDashboardProps {
 }
 
 export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ teacher, onNavigate }) => {
-  const allQuestions = store.getAllQuestions();
+  const allSubjects = store.getSubjects();
+  const teacherSubjectIds = store.getTeacherSubjectIds(teacher);
+  const teacherSubjects = teacherSubjectIds.length > 0
+    ? allSubjects.filter((s) => teacherSubjectIds.includes(s.id))
+    : allSubjects;
+
+  const subjectNamesList = teacherSubjects.map((s) => s.name).join(', ');
+
+  const teacherQuestions = store.getQuestionsForTeacher(teacher);
   const allStudents = store.getAllStudents();
   const allExams = store.getExams();
+  const teacherExams = teacherSubjectIds.length > 0
+    ? allExams.filter((e) => teacherSubjectIds.includes(e.subjectId))
+    : allExams;
+
   const allResults = store.getResults();
+  const teacherResults = teacherSubjectIds.length > 0
+    ? allResults.filter((r) => teacherSubjectIds.includes(r.subjectId))
+    : allResults;
 
-  // Metrics calculation
-  const totalQuestions = allQuestions.length;
+  // Metrics calculation tailored to teacher's subject
+  const totalQuestions = teacherQuestions.length;
   const totalStudents = allStudents.length;
-  const totalExams = allExams.length;
-  const totalSubmissions = allResults.length;
+  const totalExams = teacherExams.length;
+  const totalSubmissions = teacherResults.length;
 
-  const scores = allResults.map((r) => r.score);
+  const scores = teacherResults.map((r) => r.score);
   const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
   const maxScore = scores.length ? Math.max(...scores) : 0;
   const minScore = scores.length ? Math.min(...scores) : 0;
 
-  const passedCount = allResults.filter((r) => r.status === 'Tuntas').length;
-  const failedCount = allResults.filter((r) => r.status === 'Belum Tuntas').length;
+  const passedCount = teacherResults.filter((r) => r.status === 'Tuntas').length;
+  const failedCount = teacherResults.filter((r) => r.status === 'Belum Tuntas').length;
   const passRate = totalSubmissions ? Math.round((passedCount / totalSubmissions) * 100) : 0;
 
   // Chart Data 1: Score distribution buckets
@@ -75,14 +90,19 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ teacher, onN
         <div className="absolute top-0 right-0 -mr-12 -mt-12 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/20 text-white border border-white/20">
-              Dashboard Guru
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/20 text-white border border-white/20">
+                Dashboard Guru
+              </span>
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-400 text-slate-950">
+                📚 Pengampu: {subjectNamesList || 'Semua Mapel'}
+              </span>
+            </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold mt-1">
               Selamat Datang, {teacher.name}
             </h2>
             <p className="text-xs sm:text-sm text-blue-100 max-w-xl">
-              Kelola bank soal tebak gambar 2D/3D, pantau hasil ujian siswa, dan gunakan bantuan AI untuk menyusun soal serta evaluasi pembelajaran.
+              Kelola bank soal 2D/3D untuk mata pelajaran <strong>{subjectNamesList}</strong>, pantau hasil ujian siswa, dan gunakan bantuan AI untuk menyusun soal serta evaluasi pembelajaran.
             </p>
           </div>
 
@@ -109,11 +129,11 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ teacher, onN
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between text-slate-500 text-xs font-bold mb-1">
-            <span>TOTAL SOAL</span>
+            <span>SOAL MAPEL ANDA</span>
             <FileText className="w-4 h-4 text-blue-600" />
           </div>
           <div className="text-2xl font-black text-slate-900">{totalQuestions}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Mode 2D & 3D</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">{subjectNamesList}</div>
         </div>
 
         <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">

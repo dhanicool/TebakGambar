@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Plus,
   Search,
@@ -15,14 +15,30 @@ import {
   Box,
   Layers,
   HelpCircle,
-  Loader2
+  Loader2,
+  BookOpen,
+  Lock,
+  ShieldCheck
 } from 'lucide-react';
 import { store } from '../../lib/store';
-import { Question, Subject, ClassRoom } from '../../types';
+import { Question, Subject, ClassRoom, Teacher } from '../../types';
 import { Pseudo3DViewer } from '../Pseudo3DViewer';
 
-export const TeacherBankSoal: React.FC = () => {
-  const [questions, setQuestions] = useState<Question[]>(store.getAllQuestions());
+interface TeacherBankSoalProps {
+  teacher?: Teacher;
+}
+
+export const TeacherBankSoal: React.FC<TeacherBankSoalProps> = ({ teacher }) => {
+  const allSubjects = store.getSubjects();
+  const classes = store.getClasses();
+
+  // Get teacher's assigned subject IDs
+  const teacherSubjectIds = store.getTeacherSubjectIds(teacher);
+  const teacherSubjects = teacherSubjectIds.length > 0
+    ? allSubjects.filter((s) => teacherSubjectIds.includes(s.id))
+    : allSubjects;
+
+  const [questions, setQuestions] = useState<Question[]>(() => store.getQuestionsForTeacher(teacher));
   const [search, setSearch] = useState('');
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>('all');
   const [selectedClassFilter, setSelectedClassFilter] = useState<string>('all');
@@ -34,7 +50,7 @@ export const TeacherBankSoal: React.FC = () => {
   const [previewQuestion, setPreviewQuestion] = useState<Question | null>(null);
 
   // Form State
-  const [subjectId, setSubjectId] = useState<string>('');
+  const [subjectId, setSubjectId] = useState<string>(teacherSubjects[0]?.id || '');
   const [classId, setClassId] = useState<string>('');
   const [toolName, setToolName] = useState<string>('');
   const [toolFunction, setToolFunction] = useState<string>('');
@@ -52,12 +68,14 @@ export const TeacherBankSoal: React.FC = () => {
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
 
-  const subjects = store.getSubjects();
-  const classes = store.getClasses();
+  // Refresh questions whenever store changes or teacher changes
+  useEffect(() => {
+    setQuestions(store.getQuestionsForTeacher(teacher));
+  }, [teacher]);
 
   const handleOpenAddModal = () => {
     setEditingId(null);
-    setSubjectId(subjects[0]?.id || '');
+    setSubjectId(teacherSubjects[0]?.id || allSubjects[0]?.id || '');
     setClassId(classes[0]?.id || '');
     setToolName('');
     setToolFunction('');
@@ -75,6 +93,12 @@ export const TeacherBankSoal: React.FC = () => {
   };
 
   const handleOpenEditModal = (q: Question) => {
+    // Access control check: ensure question belongs to teacher's subject
+    if (teacherSubjectIds.length > 0 && !teacherSubjectIds.includes(q.subjectId)) {
+      alert('Akses Ditolak: Anda hanya dapat mengedit soal untuk mata pelajaran yang Anda ampu.');
+      return;
+    }
+
     setEditingId(q.id);
     setSubjectId(q.subjectId);
     setClassId(q.classId);
@@ -94,16 +118,26 @@ export const TeacherBankSoal: React.FC = () => {
   };
 
   const handleDelete = (id: string) => {
+    const targetQ = questions.find((q) => q.id === id);
+    if (targetQ && teacherSubjectIds.length > 0 && !teacherSubjectIds.includes(targetQ.subjectId)) {
+      alert('Akses Ditolak: Anda tidak memiliki wewenang untuk menghapus soal mata pelajaran lain.');
+      return;
+    }
+
     if (window.confirm('Apakah Anda yakin ingin menghapus soal ini dari Bank Soal?')) {
       store.deleteQuestion(id);
-      setQuestions(store.getAllQuestions());
+      setQuestions(store.getQuestionsForTeacher(teacher));
     }
   };
 
   const handleToggleStatus = (q: Question) => {
+    if (teacherSubjectIds.length > 0 && !teacherSubjectIds.includes(q.subjectId)) {
+      alert('Akses Ditolak: Anda tidak memiliki wewenang untuk mengubah status soal mata pelajaran lain.');
+      return;
+    }
     const nextStatus = q.status === 'active' ? 'inactive' : 'active';
     store.updateQuestion(q.id, { status: nextStatus });
-    setQuestions(store.getAllQuestions());
+    setQuestions(store.getQuestionsForTeacher(teacher));
   };
 
   // Image Upload handler
@@ -135,13 +169,15 @@ export const TeacherBankSoal: React.FC = () => {
     setIsAiLoading(true);
     setAiMessage(null);
 
+    const activeSubName = teacherSubjects.find((s) => s.id === subjectId)?.name || 'Informatika';
+
     try {
       const response = await fetch('/api/ai/recognize-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageUrl,
-          subjectName: subjects.find((s) => s.id === subjectId)?.name || 'Informatika'
+          subjectName: activeSubName
         })
       });
 
@@ -187,7 +223,20 @@ export const TeacherBankSoal: React.FC = () => {
       return;
     }
 
+    // Security check: ensure selected subject belongs to teacher
+    if (teacherSubjectIds.length > 0 && !teacherSubjectIds.includes(subjectId)) {
+      alert('Anda hanya dapat menyimpan soal pada mata pelajaran yang Anda ampu.');
+      return;
+    }
+
     if (editingId) {
+      // Check if original question belonged to teacher
+      const original = questions.find((q) => q.id === editingId);
+      if (original && teacherSubjectIds.length > 0 && !teacherSubjectIds.includes(original.subjectId)) {
+        alert('Akses Ditolak: Anda tidak dapat mengedit soal mata pelajaran lain.');
+        return;
+      }
+
       store.updateQuestion(editingId, {
         subjectId,
         classId,
@@ -222,11 +271,11 @@ export const TeacherBankSoal: React.FC = () => {
       });
     }
 
-    setQuestions(store.getAllQuestions());
+    setQuestions(store.getQuestionsForTeacher(teacher));
     setIsModalOpen(false);
   };
 
-  // Filtered list
+  // Filtered list strictly within teacher's accessible questions
   const filteredQuestions = questions.filter((q) => {
     if (selectedSubjectFilter !== 'all' && q.subjectId !== selectedSubjectFilter) return false;
     if (selectedClassFilter !== 'all' && q.classId !== selectedClassFilter) return false;
@@ -241,8 +290,37 @@ export const TeacherBankSoal: React.FC = () => {
     return true;
   });
 
+  const subjectNamesList = teacherSubjects.map((s) => s.name).join(', ');
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Subject Scope Notice & Role Badge */}
+      {teacher && (
+        <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-blue-50 via-indigo-50 to-sky-50 border border-blue-200/80 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+              <BookOpen className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-blue-950">Mata Pelajaran yang Diampu:</span>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-600 text-white shadow-xs">
+                  {subjectNamesList || 'Semua Mapel'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                🔒 <strong>Hak Akses Terproteksi:</strong> Anda hanya dapat melihat, menambah, mengubah, dan menghapus bank soal untuk mapel <strong>{subjectNamesList}</strong>.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 text-xs font-semibold text-blue-800 bg-white/80 px-3 py-1.5 rounded-xl border border-blue-200">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>{questions.length} Soal Anda</span>
+          </div>
+        </div>
+      )}
+
       {/* Header Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
         <div>
@@ -250,7 +328,7 @@ export const TeacherBankSoal: React.FC = () => {
             Bank Soal Alat & Fungsinya
           </h2>
           <p className="text-xs text-slate-500">
-            Kelola soal tebak gambar SMP, mode 2D/3D, dan kunci jawaban
+            Kelola soal tebak gambar SMP, mode 2D/3D, dan kunci jawaban mata pelajaran {subjectNamesList}
           </p>
         </div>
 
@@ -280,14 +358,24 @@ export const TeacherBankSoal: React.FC = () => {
           <select
             value={selectedSubjectFilter}
             onChange={(e) => setSelectedSubjectFilter(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
+            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
           >
-            <option value="all">Semua Mata Pelajaran</option>
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
+            {teacherSubjects.length > 1 ? (
+              <>
+                <option value="all">Semua Mapel Anda ({teacherSubjects.length})</option>
+                {teacherSubjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </>
+            ) : (
+              teacherSubjects.map((s) => (
+                <option key={s.id} value="all">
+                  Mapel: {s.name}
+                </option>
+              ))
+            )}
           </select>
         </div>
 
@@ -295,7 +383,7 @@ export const TeacherBankSoal: React.FC = () => {
           <select
             value={selectedClassFilter}
             onChange={(e) => setSelectedClassFilter(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
+            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
           >
             <option value="all">Semua Kelas</option>
             {classes.map((c) => (
@@ -310,7 +398,7 @@ export const TeacherBankSoal: React.FC = () => {
           <select
             value={selectedModeFilter}
             onChange={(e) => setSelectedModeFilter(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700"
+            className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-700 font-medium"
           >
             <option value="all">Semua Mode Gambar</option>
             <option value="2D">Mode 2D Saja</option>
@@ -339,7 +427,7 @@ export const TeacherBankSoal: React.FC = () => {
             <tbody className="divide-y divide-slate-100 font-medium">
               {filteredQuestions.length > 0 ? (
                 filteredQuestions.map((q, idx) => {
-                  const sub = subjects.find((s) => s.id === q.subjectId);
+                  const sub = allSubjects.find((s) => s.id === q.subjectId);
                   const cls = classes.find((c) => c.id === q.classId);
                   return (
                     <tr key={q.id} className="hover:bg-slate-50/80 transition">
@@ -366,7 +454,9 @@ export const TeacherBankSoal: React.FC = () => {
                         {q.function}
                       </td>
                       <td className="px-4 py-3 text-blue-700 font-semibold">
-                        {sub?.name || '-'}
+                        <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200">
+                          {sub?.name || '-'}
+                        </span>
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-800">
                         {cls?.name || 'Semua'}
@@ -398,21 +488,21 @@ export const TeacherBankSoal: React.FC = () => {
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => setPreviewQuestion(q)}
-                            className="p-1.5 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition"
+                            className="p-1.5 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition cursor-pointer"
                             title="Preview Soal & 3D"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleOpenEditModal(q)}
-                            className="p-1.5 rounded-lg text-slate-600 hover:bg-amber-50 hover:text-amber-600 transition"
-                            title="Edit Soal"
+                            className="p-1.5 rounded-lg text-slate-600 hover:bg-amber-50 hover:text-amber-600 transition cursor-pointer"
+                            title="Edit Soal Mapel Anda"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(q.id)}
-                            className="p-1.5 rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition"
+                            className="p-1.5 rounded-lg text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
                             title="Hapus Soal"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -424,8 +514,17 @@ export const TeacherBankSoal: React.FC = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
-                    Tidak ada soal yang sesuai dengan filter.
+                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <HelpCircle className="w-8 h-8 text-slate-300" />
+                      <p className="font-semibold text-slate-600">Belum ada soal untuk mata pelajaran {subjectNamesList}.</p>
+                      <button
+                        onClick={handleOpenAddModal}
+                        className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition cursor-pointer"
+                      >
+                        + Buat Soal Pertama Sekarang
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )}
@@ -439,12 +538,17 @@ export const TeacherBankSoal: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
           <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="font-bold text-base text-slate-900">
-                Preview Soal: {previewQuestion.toolName}
-              </h3>
+              <div>
+                <h3 className="font-bold text-base text-slate-900">
+                  Preview Soal: {previewQuestion.toolName}
+                </h3>
+                <span className="text-[11px] text-blue-600 font-semibold">
+                  Mata Pelajaran: {allSubjects.find((s) => s.id === previewQuestion.subjectId)?.name || '-'}
+                </span>
+              </div>
               <button
                 onClick={() => setPreviewQuestion(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -485,7 +589,7 @@ export const TeacherBankSoal: React.FC = () => {
             <div className="text-right">
               <button
                 onClick={() => setPreviewQuestion(null)}
-                className="px-5 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold"
+                className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Tutup Preview
               </button>
@@ -504,12 +608,12 @@ export const TeacherBankSoal: React.FC = () => {
                   {editingId ? 'Edit Soal Bank' : 'Tambah Soal Baru'}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Isi detail gambar, nama, fungsi, dan 4 pilihan jawaban
+                  Isi detail gambar, nama, fungsi, dan 4 pilihan jawaban mata pelajaran yang Anda ampu
                 </p>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -518,17 +622,25 @@ export const TeacherBankSoal: React.FC = () => {
             <form onSubmit={handleSaveForm} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mata Pelajaran
+                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                    <span>Mata Pelajaran *</span>
+                    {teacherSubjects.length === 1 && (
+                      <span className="text-[10px] text-blue-600 font-bold flex items-center gap-0.5">
+                        <Lock className="w-3 h-3" /> Mapel Anda
+                      </span>
+                    )}
                   </label>
                   <select
                     value={subjectId}
                     onChange={(e) => setSubjectId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800"
+                    disabled={teacherSubjects.length === 1}
+                    className={`w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 font-medium ${
+                      teacherSubjects.length === 1 ? 'bg-slate-100 cursor-not-allowed text-blue-900 font-bold' : ''
+                    }`}
                   >
-                    {subjects.map((s) => (
+                    {teacherSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.name}
+                        {s.name} ({s.code})
                       </option>
                     ))}
                   </select>
@@ -536,7 +648,7 @@ export const TeacherBankSoal: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Kelas
+                    Kelas Target
                   </label>
                   <select
                     value={classId}
@@ -617,7 +729,7 @@ export const TeacherBankSoal: React.FC = () => {
                       {isAiLoading ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          Gemini AI sedang menganalisis gambar...
+                          Gemini AI sedang menganalisis gambar untuk {teacherSubjects.find((s) => s.id === subjectId)?.name}...
                         </>
                       ) : (
                         <>
@@ -765,7 +877,7 @@ export const TeacherBankSoal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-100 transition"
+                    className="px-4 py-2 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-100 transition cursor-pointer"
                   >
                     Batal
                   </button>

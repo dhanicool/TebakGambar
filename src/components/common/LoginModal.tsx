@@ -133,12 +133,63 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
             </div>
 
             {/* Hint credentials for testing convenience */}
-            <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-2xl text-[11px] text-blue-900 space-y-0.5">
-              <span className="font-bold block">💡 Akun Siap Pakai:</span>
+            <div className="p-3 bg-blue-50/80 border border-blue-200 rounded-2xl text-[11px] text-blue-900 space-y-1.5">
+              <span className="font-bold block flex items-center justify-between">
+                <span>💡 Akun Siap Pakai Sesuai Mapel:</span>
+                <span className="text-[10px] font-normal text-blue-700">Klik untuk isi otomatis</span>
+              </span>
               {role === 'teacher' ? (
-                <div>Username: <code className="font-bold">guru_rina</code> • Password: <code className="font-bold">Guru123!</code></div>
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUsername('guru_informatika');
+                        setPassword('Guru123!');
+                      }}
+                      className="px-2 py-1 rounded-lg bg-blue-100/80 hover:bg-blue-200 text-blue-800 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                    >
+                      💻 Informatika (<code className="text-blue-900">guru_informatika</code>)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUsername('guru_ipa');
+                        setPassword('Guru123!');
+                      }}
+                      className="px-2 py-1 rounded-lg bg-emerald-100/80 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                    >
+                      🔬 IPA (<code className="text-emerald-900">guru_ipa</code>)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUsername('guru_prakarya');
+                        setPassword('Guru123!');
+                      }}
+                      className="px-2 py-1 rounded-lg bg-amber-100/80 hover:bg-amber-200 text-amber-800 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                    >
+                      🛠️ Prakarya (<code className="text-amber-900">guru_prakarya</code>)
+                    </button>
+                  </div>
+                  <div className="text-[10px] text-blue-600 font-medium mt-0.5">
+                    Password semua guru: <code className="font-bold bg-white px-1.5 py-0.5 rounded border border-blue-200">Guru123!</code>
+                  </div>
+                </div>
               ) : (
-                <div>Username: <code className="font-bold">admin</code> • Password: <code className="font-bold">Admin123</code></div>
+                <div className="flex items-center justify-between">
+                  <div>Username: <code className="font-bold">admin</code> • Password: <code className="font-bold">Admin123</code></div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsername('admin');
+                      setPassword('Admin123');
+                    }}
+                    className="px-2 py-0.5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-800 text-[10px] font-bold transition cursor-pointer"
+                  >
+                    Isi Admin
+                  </button>
+                </div>
               )}
             </div>
 

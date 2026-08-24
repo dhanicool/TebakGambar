@@ -9,9 +9,15 @@ import {
   FileQuestion,
   GraduationCap,
   Loader2,
-  RefreshCcw
+  RefreshCcw,
+  ShieldCheck
 } from 'lucide-react';
 import { store } from '../../lib/store';
+import { Teacher } from '../../types';
+
+interface TeacherAiAssistantProps {
+  teacher?: Teacher;
+}
 
 interface Message {
   sender: 'ai' | 'user';
@@ -19,11 +25,18 @@ interface Message {
   time: string;
 }
 
-export const TeacherAiAssistant: React.FC = () => {
+export const TeacherAiAssistant: React.FC<TeacherAiAssistantProps> = ({ teacher }) => {
+  const allSubjects = store.getSubjects();
+  const teacherSubjectIds = store.getTeacherSubjectIds(teacher);
+  const teacherSubjects = teacherSubjectIds.length > 0
+    ? allSubjects.filter((s) => teacherSubjectIds.includes(s.id))
+    : allSubjects;
+  const subjectNamesList = teacherSubjects.map((s) => s.name).join(', ') || 'Semua Mapel';
+
   const [messages, setMessages] = useState<Message[]>([
     {
       sender: 'ai',
-      text: 'Halo Bapak/Ibu Guru! Saya asisten Gemini AI untuk aplikasi Tebak Gambar Alat & Fungsinya. Saya siap membantu menganalisis hasil belajar siswa, memberikan rekomendasi pembuatan soal baru, hingga merancang strategi remedial.',
+      text: `Halo ${teacher ? teacher.name : 'Bapak/Ibu Guru'}! Saya asisten Gemini AI untuk aplikasi Tebak Gambar Alat & Fungsinya bidang studi ${subjectNamesList}. Saya siap membantu merancang bank soal baru, menganalisis hasil belajar siswa, hingga menyusun program remedial khusus mata pelajaran Anda.`,
       time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -32,24 +45,24 @@ export const TeacherAiAssistant: React.FC = () => {
 
   const quickPrompts = [
     {
-      label: 'Analisis Hasil Ujian',
+      label: `Analisis Hasil Ujian ${teacherSubjects[0]?.name || ''}`,
       icon: Lightbulb,
-      prompt: 'Tolong berikan analisis ringkas mengenai pemahaman siswa berdasarkan hasil kuis tebak gambar alat saat ini dan berikan poin evaluasi.'
+      prompt: `Tolong berikan analisis ringkas mengenai pemahaman siswa berdasarkan hasil kuis tebak gambar alat mata pelajaran ${subjectNamesList} saat ini dan berikan poin evaluasi.`
     },
     {
-      label: 'Rekomendasi Soal Baru',
+      label: `Rekomendasi Soal ${teacherSubjects[0]?.name || ''}`,
       icon: FileQuestion,
-      prompt: 'Buatkan 3 ide soal baru tentang alat laboratorium IPA untuk SMP kelas VII lengkap dengan 4 pilihan ganda dan fungsinya.'
+      prompt: `Buatkan 3 ide soal tebak gambar alat baru untuk mata pelajaran ${subjectNamesList} tingkat SMP lengkap dengan 4 pilihan ganda, kunci jawaban, dan fungsi alatnya.`
     },
     {
-      label: 'Rencana Remedial',
+      label: 'Rencana Remedial Mapel',
       icon: GraduationCap,
-      prompt: 'Rancang strategi kegiatan pengayaan dan remedial yang menarik untuk siswa yang belum tuntas nilai KKM 75.'
+      prompt: `Rancang strategi kegiatan pengayaan dan remedial yang menarik untuk siswa yang belum tuntas nilai KKM 75 pada mata pelajaran ${subjectNamesList}.`
     },
     {
-      label: 'Tips Menghafal Alat',
+      label: 'Trik Menghafal Alat',
       icon: BookOpen,
-      prompt: 'Berikan tips mnemonik atau trik visual agar siswa mudah membedakan alat input dan output komputer.'
+      prompt: `Berikan tips mnemonik atau trik visual agar siswa SMP mudah membedakan bentuk fisik dan fungsi alat pada materi ${subjectNamesList}.`
     }
   ];
 
@@ -68,10 +81,16 @@ export const TeacherAiAssistant: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Gather context summary for AI
-      const results = store.getResults();
-      const avg = results.length ? Math.round(results.reduce((a, b) => a + b.score, 0) / results.length) : 0;
-      const context = `Context data: Total hasil ujian = ${results.length}, Rata-rata nilai = ${avg}, Jumlah bank soal = ${store.getAllQuestions().length}.`;
+      // Gather context summary for AI scoped to teacher's subject
+      const allResults = store.getResults();
+      const scopedResults = teacherSubjectIds.length > 0
+        ? allResults.filter((r) => teacherSubjectIds.includes(r.subjectId))
+        : allResults;
+
+      const scopedQuestions = store.getQuestionsForTeacher(teacher);
+
+      const avg = scopedResults.length ? Math.round(scopedResults.reduce((a, b) => a + b.score, 0) / scopedResults.length) : 0;
+      const context = `Mata Pelajaran Guru: ${subjectNamesList}. Data saat ini: Total hasil ujian = ${scopedResults.length}, Rata-rata nilai = ${avg}, Jumlah bank soal mapel ini = ${scopedQuestions.length}.`;
 
       const response = await fetch('/api/ai/assistant', {
         method: 'POST',
@@ -97,7 +116,7 @@ export const TeacherAiAssistant: React.FC = () => {
       console.warn('AI chat fallback:', err);
       const fallbackMsg: Message = {
         sender: 'ai',
-        text: `Berdasarkan analisis pembelajaran: \n\n1. **Kekuatan Siswa**: Siswa sudah mengenali perangkat umum dengan baik.\n2. **Area Peningkatan**: Pada soal fungsi alat yang spesifik, sebagian siswa masih tertukar antara instrumen pengukur dan instrumen pelindung.\n3. **Saran**: Lakukan demonstrasi interaktif menggunakan mode 3D agar siswa dapat melihat detail fisik alat secara lebih nyata.`,
+        text: `Berdasarkan analisis pembelajaran ${subjectNamesList}: \n\n1. **Kekuatan Siswa**: Siswa sudah mengenali perangkat dasar dengan baik.\n2. **Area Peningkatan**: Pada soal fungsi alat yang spesifik, sebagian siswa masih tertukar antara instrumen analisis dan instrumen operasional.\n3. **Saran**: Lakukan demonstrasi interaktif menggunakan mode 3D agar siswa dapat melihat detail fisik alat secara lebih nyata.`,
         time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
       };
       setMessages((prev) => [...prev, fallbackMsg]);
